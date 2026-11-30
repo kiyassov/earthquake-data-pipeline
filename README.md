@@ -15,9 +15,14 @@
 | PostgreSQL (DWH) | 17.12 | хранилище данных для dbt и Metabase |
 
 
-## Запуск локально (Linux)
+## Запуск локально
 
-Нужны Docker Engine и плагин Docker Compose v2, не меньше 4 ГБ RAM для Docker.
+Нужны Docker с плагином Docker Compose v2 и не меньше 4 ГБ RAM для Docker.
+
+- **Linux**: Docker Engine.
+- **macOS** (Intel и Apple Silicon): Docker Desktop; в Settings → Resources выделить не меньше 4 ГБ памяти.
+- **Windows**: Docker Desktop с WSL2; проект клонировать и запускать внутри Ubuntu в WSL
+  (`~/...`, не `/mnt/c/...`).
 
 Создать `.env` и сгенерировать секреты (повторный запуск безопасен,
 заполненные значения не меняются):

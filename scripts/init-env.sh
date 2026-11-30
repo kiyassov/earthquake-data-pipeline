@@ -39,7 +39,9 @@ done < "$EXAMPLE_FILE"
 fill_if_empty() {
   local name="$1" value="$2"
   if grep -q "^${name}=$" "$ENV_FILE"; then
-    sed -i "s|^${name}=$|${name}=${value}|" "$ENV_FILE"
+    # -i.bak работает и с GNU sed (Linux), и с BSD sed (macOS); копию сразу удаляем.
+    sed -i.bak "s|^${name}=$|${name}=${value}|" "$ENV_FILE"
+    rm -f "${ENV_FILE}.bak"
     echo "Generated $name"
   fi
 }
