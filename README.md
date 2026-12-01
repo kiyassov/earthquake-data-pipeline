@@ -14,14 +14,15 @@
 | RustFS | 1.0.6 | S3-совместимое хранилище для сырых данных (Parquet) |
 | PostgreSQL (DWH) | 17.12 | хранилище данных для dbt и Metabase |
 
-Почему RustFS, а не MinIO: open-source MinIO больше не поддерживается,
-репозиторий архивирован, а образы `minio/minio` удалены с Docker Hub (2026).
-RustFS работает по тому же протоколу S3, поэтому код пайплайна от выбора
-хранилища не зависит: меняется только адрес и ключи.
 
-## Запуск локально (Linux)
+## Запуск локально
 
-Нужны Docker Engine и плагин Docker Compose v2, не меньше 4 ГБ RAM для Docker.
+Нужны Docker с плагином Docker Compose v2 и не меньше 4 ГБ RAM для Docker.
+
+- **Linux**: Docker Engine.
+- **macOS** (Intel и Apple Silicon): Docker Desktop; в Settings → Resources выделить не меньше 4 ГБ памяти.
+- **Windows**: Docker Desktop с WSL2; проект клонировать и запускать внутри Ubuntu в WSL
+  (`~/...`, не `/mnt/c/...`).
 
 Создать `.env` и сгенерировать секреты (повторный запуск безопасен,
 заполненные значения не меняются):
