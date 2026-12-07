@@ -1,15 +1,18 @@
 import io
-
-
+import pendulum
+from airflow.sdk import CronDataIntervalTimetable, Variable, dag, task
+from airflow.sdk.exceptions import AirflowFailException
 import pyarrow.parquet as pq
 import pyarrow as pa
 import pyarrow.csv as pv
 import requests
-from airflow.sdk.exceptions import AirflowFailException
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 
 
 URL = 'https://earthquake.usgs.gov/fdsnws/event/1/query'
+
+
+
 
 EARTHQUAKE_SCHEMA = pa.schema([
     ("time", pa.timestamp("ms", tz="UTC")),
@@ -37,6 +40,42 @@ EARTHQUAKE_SCHEMA = pa.schema([
 ])
 
 
+@dag(
+    dag_id="earthquake_raw",
+    schedule=CronDataIntervalTimetable("0 0 * * *", timezone="UTC"),
+    start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
+    catchup=True,
+    max_active_runs=1,
+    default_args={
+        "retries": 3,
+        "retry_delay": pendulum.duration(minutes=5),
+        "retry_exponential_backoff": 2.0,
+        "execution_timeout": pendulum.duration(minutes=10),
+    },
+    tags=["earthquake", "raw"],
+    doc_md="Loads one day of earthquake data from the API to raw storage as Parquet.",
+)
+
+def earthquake_raw():
+
+
+    @task
+    def extract_load_raw(data_interval_start=None, data_interval_end=None):
+        if data_interval_start is None or data_interval_end is None:
+             raise AirflowFailException("No data interval: trigger the DAG with a logical date or use backfill.")
+        else:
+            data = get_data(data_interval_start.isoformat(), data_interval_end.isoformat())
+        table = parse_earthquake_csv(data)
+
+        day = data_interval_start.to_date_string()
+        bucket = Variable.get("raw_bucket")
+        key = build_earthquake_key(day)
+        parquet_data = earthquake_table_to_parquet(table)
+        upload_to_s3(parquet_data,bucket,key)
+        return key
+    extract_load_raw()
+
+
 def earthquake_table_to_parquet(table):
     buffer = io.BytesIO()
     pq.write_table(table, buffer, compression="zstd")
@@ -51,6 +90,7 @@ def upload_to_s3(data, bucket, key):
     hook.load_bytes(data,key=key,bucket_name=bucket, replace=True)
 
 
+
 def parse_earthquake_csv(content):
     if content is None:
         return EARTHQUAKE_SCHEMA.empty_table()
@@ -61,20 +101,20 @@ def parse_earthquake_csv(content):
     )
     return pv.read_csv(io.BytesIO(content), convert_options=convert_options)
 
-if __name__ == "__main__":
-    def get_data(start_date, end_date):
-        payload = {'format': 'csv', 'starttime': start_date, 'endtime': end_date}
-        response = requests.get(URL, params=payload, timeout=30)
 
-        if response.status_code == 200:
-            return response.content
-        elif response.status_code == 204:
-            return None
-        elif response.status_code == 400:
-            raise AirflowFailException(
-                f"USGS declined request,  start date: {start_date}, end date: {end_date}, {response.text}")
-        else:
-            response.raise_for_status()
+def get_data(start_date, end_date):
+    payload = {'format': 'csv', 'starttime': start_date, 'endtime': end_date}
+    response = requests.get(URL, params=payload, timeout=30)
 
-data = get_data("2026-11-19", "2026-11-20")
+    if response.status_code == 200:
+        return response.content
+    elif response.status_code == 204:
+        return None
+    elif response.status_code == 400:
+        raise AirflowFailException(
+            f"USGS declined request,  start date: {start_date}, end date: {end_date}, {response.text}")
+    else:
+        response.raise_for_status()
 
+
+earthquake_raw()
