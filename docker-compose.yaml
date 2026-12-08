@@ -31,6 +31,9 @@ x-airflow-common: &airflow-common
     AIRFLOW_CONN_RUSTFS_S3: '{"conn_type": "aws", "login": "${S3_ACCESS_KEY:?set in .env}", "password": "${S3_SECRET_KEY:?set in .env}", "extra": {"endpoint_url": "http://rustfs:9000", "region_name": "us-east-1"}}'
     # Variable с именем бакета для сырых данных: Variable.get("raw_bucket").
     AIRFLOW_VAR_RAW_BUCKET: ${S3_BUCKET:?set in .env}
+    # Connection к хранилищу данных для DAG 2 и dbt: conn_id = dwh_postgres.
+    # В Airflow поле schema у Postgres-подключения означает имя базы данных.
+    AIRFLOW_CONN_DWH_POSTGRES: '{"conn_type": "postgres", "login": "${DWH_DB_USER:?set in .env}", "password": "${DWH_DB_PASSWORD:?set in .env}", "host": "dwh-postgres", "port": 5432, "schema": "${DWH_DB_NAME:?set in .env}"}'
   volumes:
     - ./dags:/opt/airflow/dags
     - ./logs:/opt/airflow/logs
@@ -116,6 +119,9 @@ services:
       # Задачи пишут в бакет, поэтому запускать их можно только после того, как он создан.
       rustfs-init:
         condition: service_completed_successfully
+      # DAG 2 пишет в DWH, поэтому база должна быть готова до запуска задач.
+      dwh-postgres:
+        condition: service_healthy
 
   # Парсит файлы из ./dags и сохраняет DAG в базу метаданных.
   airflow-dag-processor:

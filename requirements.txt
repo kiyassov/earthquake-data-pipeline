@@ -1,4 +1,7 @@
-
+# Python-зависимости DAG сверх того, что уже есть в образе Airflow.
+# Версии фиксируем точно. Сам apache-airflow сюда не пишем: его версия задаётся в Dockerfile.
+# После изменения файла: docker compose up -d --build
 requests==2.34.2
 pyarrow==25.0.1
 apache-airflow-providers-amazon==9.39.0
+apache-airflow-providers-postgres==7.1.1
