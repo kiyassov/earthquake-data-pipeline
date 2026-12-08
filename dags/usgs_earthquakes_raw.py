@@ -12,8 +12,6 @@ from airflow.providers.amazon.aws.hooks.s3 import S3Hook
 URL = 'https://earthquake.usgs.gov/fdsnws/event/1/query'
 
 
-
-
 EARTHQUAKE_SCHEMA = pa.schema([
     ("time", pa.timestamp("ms", tz="UTC")),
     ("latitude", pa.float64()),
@@ -41,7 +39,7 @@ EARTHQUAKE_SCHEMA = pa.schema([
 
 
 @dag(
-    dag_id="earthquake_raw",
+    dag_id="usgs_earthquakes_raw",
     schedule=CronDataIntervalTimetable("0 0 * * *", timezone="UTC"),
     start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
     catchup=True,
@@ -63,8 +61,8 @@ def earthquake_raw():
     def extract_load_raw(data_interval_start=None, data_interval_end=None):
         if data_interval_start is None or data_interval_end is None:
              raise AirflowFailException("No data interval: trigger the DAG with a logical date or use backfill.")
-        else:
-            data = get_data(data_interval_start.isoformat(), data_interval_end.isoformat())
+
+        data = get_data(data_interval_start.isoformat(), data_interval_end.isoformat())
         table = parse_earthquake_csv(data)
 
         day = data_interval_start.to_date_string()
