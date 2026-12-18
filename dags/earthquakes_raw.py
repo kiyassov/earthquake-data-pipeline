@@ -7,8 +7,9 @@ import pyarrow as pa
 import pyarrow.csv as pv
 import requests
 from airflow.providers.amazon.aws.hooks.s3 import S3Hook
+from airflow.sdk import Asset
 
-
+EARTHQUAKE_RAW_ASSET = Asset("earthquakes_raw_daily")
 URL = 'https://earthquake.usgs.gov/fdsnws/event/1/query'
 
 
@@ -39,7 +40,7 @@ EARTHQUAKE_SCHEMA = pa.schema([
 
 
 @dag(
-    dag_id="usgs_earthquakes_raw",
+    dag_id="earthquakes_raw",
     schedule=CronDataIntervalTimetable("0 0 * * *", timezone="UTC"),
     start_date=pendulum.datetime(2026, 12, 1, tz="UTC"),
     catchup=True,
@@ -54,12 +55,12 @@ EARTHQUAKE_SCHEMA = pa.schema([
     doc_md="Loads one day of earthquake data from the API to raw storage as Parquet.",
 )
 
-def earthquake_raw():
+def earthquakes_raw():
 
 
-    @task
-    def extract_load_raw(data_interval_start=None, data_interval_end=None):
-        if data_interval_start is None or data_interval_end is None:
+    @task(outlets=[EARTHQUAKE_RAW_ASSET])
+    def extract_load_raw(data_interval_start=None, data_interval_end=None,outlet_events=None):
+        if data_interval_start is None or data_interval_end is None or outlet_events is None:
              raise AirflowFailException("No data interval: trigger the DAG with a logical date or use backfill.")
 
         data = get_data(data_interval_start.isoformat(), data_interval_end.isoformat())
@@ -70,6 +71,7 @@ def earthquake_raw():
         key = build_earthquake_key(day)
         parquet_data = earthquake_table_to_parquet(table)
         upload_to_s3(parquet_data,bucket,key)
+        outlet_events[EARTHQUAKE_RAW_ASSET].extra = {"day": day, "key": key}
         return key
     extract_load_raw()
 
@@ -115,4 +117,4 @@ def get_data(start_date, end_date):
         response.raise_for_status()
 
 
-earthquake_raw()
+earthquakes_raw()
